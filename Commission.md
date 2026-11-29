@@ -8,7 +8,7 @@ A personal agentic endpoint for Ryan Prentiss. Friends use their own Cypher-enab
 ## Connection journey
 1. A friend has their own independently authenticated Cypher MCP endpoint.
 2. The friend has Ryan's public personal MCP endpoint (and Ryan can reach theirs).
-3. One person directly supplies a 30-second invitation to the other. Explicit approval and protocol completion co-register the relationship at both endpoints. No directory search, shared account credential or unsolicited message.
+3. One person directly supplies a five-minute invitation to the other. Explicit approval and protocol completion co-register the relationship at both endpoints. No directory search, shared account credential or unsolicited message.
 4. Each person's agent supplies the required name and short description as the agreed contact-facing profile. Subsequent shared profile changes retain attribution and revision; personal notes remain private.
 5. Messages are one-to-one and routed only to an active contact. A friend cannot access other contacts, notes, history, owner tools or secrets.
 
