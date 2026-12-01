@@ -1,0 +1,11 @@
+{
+  "Listen": "127.0.0.1:8443",
+  "Socket": "/run/cypher/backend.sock",
+  "Owner": {
+    "Resource": "https://mcp.ryanprentiss.com/mcp",
+    "Issuer": "",
+    "Subject": "",
+    "Introspection": "",
+    "ClientID": ""
+  }
+}
