@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Interactive first install from the owner's workstation. No DNS or Caddy changes.
+set -euo pipefail
+set +x
+umask 077
+cd -- "$(dirname -- "$0")"
+store=${XDG_DATA_HOME:-"$HOME/.local/share"}/me-cypher-owner
+mkdir -p -- "$(dirname -- "$store")"
+if [[ ! -e "$store" ]]; then ./owner-setup init "$store"; fi
+printf 'Create a new cypher-personal realm by importing %s in your private Keycloak console.\n' "$store/cypher-personal-realm.json"
+read -r -p 'Fresh HTTPS realm issuer URL: ' issuer
+read -r -p 'Canonical hostname full certificate chain PEM path: ' chain
+read -r -p 'Matching unencrypted PEM key path (protected owner file): ' key
+openssl x509 -in "$chain" -checkend 0 -noout >/dev/null
+openssl verify -purpose sslserver -verify_hostname mcp.ryanprentiss.com -untrusted "$chain" "$chain" >/dev/null
+cmp -s <(openssl x509 -in "$chain" -pubkey -noout) <(openssl pkey -in "$key" -pubout) || { echo 'TLS key mismatch' >&2; exit 1; }
+./owner-setup token "$store" "$issuer" identity.read
+ssh_args=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ClearAllForwardings=yes thoth)
+# Encrypt each item directly from stdin to a host-side staging directory.
+staged=$(ssh "${ssh_args[@]}" 'set -eu; umask 077; mktemp -d /etc/credstore.encrypted/.cypher-bootstrap.XXXXXXXX')
+[[ "$staged" =~ ^/etc/credstore\.encrypted/\.cypher-bootstrap\.[a-zA-Z0-9]{8}$ ]] || exit 1
+cleanup() {
+    ssh "${ssh_args[@]}" "rm -f -- '$staged/tls.crt' '$staged/tls.key' '$staged/oauth-client-secret' '$staged/gateway.json'; rmdir -- '$staged'" </dev/null || true
+}
+trap cleanup EXIT
+for name in tls.crt tls.key oauth-client-secret; do
+    case "$name" in
+        tls.crt) file=$chain ;;
+        tls.key) file=$key ;;
+        oauth-client-secret) file=$store/cypher-gateway.secret ;;
+    esac
+    ssh "${ssh_args[@]}" "systemd-creds encrypt --name='$name' - '$staged/$name'" < "$file"
+done
+ssh "${ssh_args[@]}" "cat > '$staged/gateway.json'" < "$store/gateway.json"
+ssh "${ssh_args[@]}" bash -s -- "$staged" <<'HOST'
+set -euo pipefail
+umask 077
+stage=$1
+exec 9>/run/lock/cypher-provision.lock
+flock -x 9
+systemctl is-active --quiet cypher-backend.service
+if systemctl is-active --quiet cypher-gateway.service; then echo 'Gateway already active; first install only.' >&2; exit 1; fi
+names=(tls.crt tls.key oauth-client-secret)
+targets=(/etc/cypher/gateway.json)
+for n in "${names[@]}"; do targets+=("/etc/credstore.encrypted/cypher-$n"); done
+for dst in "${targets[@]}"; do [[ ! -e "$dst" && ! -L "$dst" ]] || { echo "Already provisioned: $dst" >&2; exit 1; }; done
+created=()
+rollback() {
+    systemctl stop cypher-gateway.service || true
+    for dst in "${created[@]}"; do rm -f -- "$dst"; done
+}
+trap rollback ERR
+for n in "${names[@]}"; do
+    dst="/etc/credstore.encrypted/cypher-$n"
+    ln -- "$stage/$n" "$dst"
+    created+=("$dst")
+done
+install -o root -g cypher -m 0640 "$stage/gateway.json" /etc/cypher/gateway.json
+created+=(/etc/cypher/gateway.json)
+systemctl start cypher-gateway.service
+HOST
+# The canonical Host, SNI and resource stay intact while traffic goes to the private listener.
+if ! { printf 'Authorization: Bearer '; cat "$store/access.token"; printf '\n'; } |
+  ssh "${ssh_args[@]}" "set -e; code=\$(curl --noproxy '*' -fsS --proto '=https' --connect-timeout 3 --max-time 12 --retry 4 --retry-connrefused --connect-to mcp.ryanprentiss.com:443:127.0.0.1:8443 -H @- -H 'Content-Type: application/json' --data '{}' https://mcp.ryanprentiss.com/mcp/v1/owner/identity -o /dev/null -w '%{http_code}'); test \"\$code\" = 200"; then
+    ssh "${ssh_args[@]}" bash -s -- "$staged" <<'ROLLBACK'
+set -eu
+exec 9>/run/lock/cypher-provision.lock
+flock -x 9
+stage=$1
+for n in tls.crt tls.key oauth-client-secret; do
+    test "$stage/$n" -ef "/etc/credstore.encrypted/cypher-$n" || exit 1
+done
+cmp -s "$stage/gateway.json" /etc/cypher/gateway.json
+systemctl stop cypher-gateway.service
+rm -- /etc/cypher/gateway.json
+for n in tls.crt tls.key oauth-client-secret; do rm -- "/etc/credstore.encrypted/cypher-$n"; done
+ROLLBACK
+    echo 'Owner call failed; fresh gateway configuration rolled back. Backend retained.' >&2
+    exit 1
+fi
+ssh "${ssh_args[@]}" 'systemctl enable cypher-gateway.service'
+printf 'Private canonical TLS and owner identity call passed. Token file: %s/access.token\n' "$store"
