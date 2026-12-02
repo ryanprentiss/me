@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Stage the personal MCP's pinned Linux/amd64 dependency in a new directory."""
+import argparse
+import hashlib
+import io
+from pathlib import Path
+import shutil
+import tarfile
+
+DIGEST = "c75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168"
+SIZE = 7711531
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path, help="Cypher 0.1.0-rc.2 Linux/amd64 archive")
+    parser.add_argument("destination", type=Path, help="new release directory")
+    args = parser.parse_args()
+    with args.archive.open("rb") as source:
+        data = source.read(SIZE + 1)
+    if len(data) != SIZE or hashlib.sha256(data).hexdigest() != DIGEST:
+        parser.exit(1, "Archive does not match the approved Cypher release.\n")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+        try:
+            args.destination.mkdir(mode=0o755)
+        except FileExistsError:
+            parser.exit(1, "Destination already exists. Choose a new release directory.\n")
+        try:
+            archive.extractall(args.destination, filter="data")
+        except BaseException:
+            shutil.rmtree(args.destination)
+            raise
+    print(f"Verified and staged Cypher 0.1.0-rc.2 in {args.destination}")
+
+
+if __name__ == "__main__":
+    main()
