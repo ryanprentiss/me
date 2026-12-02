@@ -11,7 +11,7 @@ The personal project consumes the standalone public Cypher archive. It does not 
 - Packaged gateway SHA-256: `9a605ee1f5a24f9ddea706a220d2c62d8d2e5fd2be6f20bf49563b7bbc689137`
 - Exact archive checked 2 December: 21 Python conformance tests including official TypeScript MCP SDK and independent Go peer; all three Go transport tests passed.
 
-## 2 December readback (no secrets read)
+## 2 December initial staging readback (historical; no secrets read)
 
 | Item | Observed |
 | --- | --- |
@@ -27,7 +27,18 @@ The personal project consumes the standalone public Cypher archive. It does not 
 
 The live gateway may be an intermediate local build. The current local grant is already provisioned, so **no fresh OAuth realm, new owner, or credential rotation is needed** merely to stage RC.2. Do not infer that the bearer is usable or that remote peer mTLS works from local discovery. No credential or owner data is included in this project.
 
-## Bounded rollout
+## 2 December subsequent readback — active RC.2 confirmed
+
+A new read-only check after initial staging found that the active gateway had already moved to `/opt/cypher-0.1.0-rc.2/bin/cypher-gateway`. Its **running executable** SHA-256 `9a605ee1f5a24f9ddea706a220d2c62d8d2e5fd2be6f20bf49563b7bbc689137` matches the published and staged archive. The active release VERSION is `0.1.0-rc.2`. No rollout action was taken by the readback.
+
+- All three existing services remain active. The backend selects `/opt/cypher/runtime/local_backend.py`; all seven runtime Python files and all three SQL schemas in that installed directory and the active RC.2 release are byte-identical to the separately staged RC.2. No backend migration or restart is indicated merely to adopt RC.2.
+- Local canonical-SNI discovery returns the exact published contract SHA-256 `f943eef78ffcea029d2abd5e1e3d5513c0983e8a6ced8f0ee94f7cba9e18fbc1`; an unauthenticated owner identity request returns 401. Neither check reads any owner data or proves the existing bearer remains usable.
+- The public canonical URL still returns HTTP 302 to the prior domain forwarding. The gateway listens only on loopback `:8443`, Caddy owns wildcard `:443`, and its Layer 4 module remains absent. No isolated compatible public listener is demonstrated.
+- The exact public archive and tag were also reverified. Do not redo the gateway switch or replace the existing grant. No new provider purchase, paid hosting, new install or ingress change is authorized by this readiness check.
+
+**Current gate:** preserve the active RC.2 gateway and the compatible existing backend. Verify owner access and recovery custody, then resolve only the canonical public ingress path. Steps 1 and 3 below are retained for future remediation if the active binary ceases to match; they are not required now.
+
+## Bounded rollout and recovery reference
 
 1. Stage the pinned archive in a **new** release directory using `prepare-cypher` and verify VERSION and binary digest. Do not overwrite `/opt/cypher` while it serves the current owner. Keep installed unit files, owner env, credential drop-ins, identity keys, sqlite DB and existing grant unchanged.
 2. Before switching the active executable, confirm a recent verified owner-controlled encrypted backup and off-host restore. Verify the current owner client and its existing bearer (not by displaying or copying it). Record status codes and scope result only; do not echo tokens, database rows, identity-key bytes or decrypted grants. Keep the current running release available for immediate rollback. Do not inject a temporary owner grant into the live install just to test it.
