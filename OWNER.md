@@ -1,4 +1,6 @@
-# First owner on Thoth
+# First owner on Thoth — historical OAuth-mode procedure
+
+**Not for the existing owner.** On 2 December the active gateway was configured for local-bearer mode. Use [the RC.2 handoff](LOCAL-BEARER.md) to preserve that owner access. Only use this recipe for an explicitly approved fresh OAuth install.
 
 Use a short-lived bearer access token with a Streamable HTTP MCP client. The installed Cypher 0.1.0-rc.1 gateway calls an authenticated HTTPS token-introspection endpoint on every owner request. A bearer-capable client needs no browser callback. This recipe creates one fresh Keycloak realm with two separate confidential clients and binds the gateway to one verified subject. Thoth already has the owner identity, encrypted identity keys, SQLite database and private backend. [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662) · [Keycloak endpoints](https://www.keycloak.org/securing-apps/oidc-layers)
 

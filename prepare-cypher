@@ -7,13 +7,13 @@ from pathlib import Path
 import shutil
 import tarfile
 
-DIGEST = "55f6ec7653c9c9b718bb32cd2c6606645d11c9fdad27d6b4c35c0d1c5fa517ea"
-SIZE = 7702919
+DIGEST = "c75a3ab75218669cd2217b67909c1a0be47427e6d8a1da6cd2f9db50d39fb168"
+SIZE = 7711531
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path, help="Cypher 0.1.0-rc.1 Linux/amd64 archive")
+    parser.add_argument("archive", type=Path, help="Cypher 0.1.0-rc.2 Linux/amd64 archive")
     parser.add_argument("destination", type=Path, help="new release directory")
     args = parser.parse_args()
     with args.archive.open("rb") as source:
@@ -30,7 +30,7 @@ def main():
         except BaseException:
             shutil.rmtree(args.destination)
             raise
-    print(f"Verified and staged Cypher 0.1.0-rc.1 in {args.destination}")
+    print(f"Verified and staged Cypher 0.1.0-rc.2 in {args.destination}")
 
 
 if __name__ == "__main__":
